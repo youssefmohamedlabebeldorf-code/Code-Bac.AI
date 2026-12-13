@@ -1,0 +1,6 @@
+{
+  "name": "Code Pack — كود باك",
+  "description": "Modern bilingual Arabic/English programming education platform with interactive code playground, structured tracks, gradual lessons, Vodafone Cash & InstaPay checkout, and role-based admin dashboard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
