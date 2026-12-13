@@ -118,13 +118,14 @@ export const CoursesPage: React.FC = () => {
     return true;
   };
 
-  const enrolledTotal = courses.filter((c) => c.is_enrolled).length;
-  const unsubscribedTotal = courses.filter((c) => !c.is_enrolled).length;
+  const safeCourses = courses || [];
+  const enrolledTotal = safeCourses.filter((c) => c.is_enrolled).length;
+  const unsubscribedTotal = safeCourses.filter((c) => !c.is_enrolled).length;
 
   const isOpenNoYearCourse = (c: Course) =>
     c.course_scope === 'general' || c.track_id === null || !c.target_year || c.target_year === 'all';
 
-  const trackCoursesAll = courses.filter((c) => !isOpenNoYearCourse(c));
+  const trackCoursesAll = safeCourses.filter((c) => !isOpenNoYearCourse(c));
   const trackCourses = trackCoursesAll.filter((c) => {
     if (selectedTrackId && c.track_id !== selectedTrackId) return false;
     if (isStaff && selectedYear !== 'all' && c.target_year && c.target_year !== 'all' && c.target_year !== selectedYear) {
@@ -133,7 +134,7 @@ export const CoursesPage: React.FC = () => {
     return matchesSearchAndPrice(c);
   });
 
-  const otherCoursesAll = courses.filter((c) => isOpenNoYearCourse(c));
+  const otherCoursesAll = safeCourses.filter((c) => isOpenNoYearCourse(c));
   const otherCourses = otherCoursesAll.filter(matchesSearchAndPrice);
 
   const totalLessons = courses.reduce((sum, c) => sum + (c.lessons_count || 0), 0);

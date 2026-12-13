@@ -31,9 +31,10 @@ export const LandingPage: React.FC = () => {
     loadCatalog();
   }, [user?.id]);
 
-  const trackCoursesAll = courses.filter((c) => c.course_scope !== 'general' && c.track_id !== null);
-  const otherCoursesAll = courses.filter((c) => c.course_scope === 'general' || c.track_id === null);
-  const totalLessons = courses.reduce((sum, c) => sum + (c.lessons_count || 0), 0);
+  const safeCourses = courses || [];
+  const trackCoursesAll = safeCourses.filter((c) => c.course_scope !== 'general' && c.track_id !== null);
+  const otherCoursesAll = safeCourses.filter((c) => c.course_scope === 'general' || c.track_id === null);
+  const totalLessons = safeCourses.reduce((sum, c) => sum + (c.lessons_count || 0), 0);
 
   return (
     <div className="min-h-screen">

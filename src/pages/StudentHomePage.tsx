@@ -139,15 +139,18 @@ export const StudentHomePage: React.FC = () => {
   const isOpenNoYearCourse = (c: Course) =>
     c.course_scope === 'general' || c.track_id === null || !c.target_year || c.target_year === 'all';
 
-  const enrolledAll = courses.filter((c) => c.is_enrolled);
-  const yearAvailableAll = courses.filter((c) => !c.is_enrolled && !isOpenNoYearCourse(c));
-  const openCoursesAll = courses.filter((c) => isOpenNoYearCourse(c));
-  const openAvailableAll = courses.filter((c) => !c.is_enrolled && isOpenNoYearCourse(c));
+  const safeCourses = courses || [];
+  const safeNotifications = notifications || [];
+
+  const enrolledAll = safeCourses.filter((c) => c.is_enrolled);
+  const yearAvailableAll = safeCourses.filter((c) => !c.is_enrolled && !isOpenNoYearCourse(c));
+  const openCoursesAll = safeCourses.filter((c) => isOpenNoYearCourse(c));
+  const openAvailableAll = safeCourses.filter((c) => !c.is_enrolled && isOpenNoYearCourse(c));
 
   const enrolledCourses = enrolledAll.filter(matchesSearch);
   const yearAvailableCourses = yearAvailableAll.filter(matchesSearch);
   const openCourses = openCoursesAll.filter(matchesSearch);
-  const unreadNotifications = notifications.filter((n) => !n.is_read);
+  const unreadNotifications = safeNotifications.filter((n) => !n.is_read);
 
   if (authLoading || !user) {
     return (
