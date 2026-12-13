@@ -56,7 +56,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [user, setUser] = useState<UserProfile | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [platformSettings, setPlatformSettings] = useState<PlatformSettings>(DEFAULT_SETTINGS);
-  const [route, setRoute] = useState<string>(() => window.location.pathname || '/');
+  const [route, setRoute] = useState<string>(() => {
+    const hash = window.location.hash.replace(/^#/, '');
+    return hash || '/';
+  });
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   const notify = useCallback((text: string, type: 'success' | 'error' | 'info' = 'info') => {
@@ -118,16 +121,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [theme]);
 
   useEffect(() => {
-    const onPop = () => setRoute(window.location.pathname || '/');
-    window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
+    const onHashChange = () => {
+      const h = window.location.hash.replace(/^#/, '');
+      setRoute(h || '/');
+    };
+    if (!window.location.hash) {
+      window.location.hash = '#/';
+    }
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
   const navigate = useCallback((path: string) => {
-    if (path !== window.location.pathname) {
-      window.history.pushState({}, '', path);
+    const clean = path.startsWith('/') ? path : `/${path}`;
+    if (window.location.hash !== `#${clean}`) {
+      window.location.hash = `#${clean}`;
     }
-    setRoute(path);
+    setRoute(clean);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
