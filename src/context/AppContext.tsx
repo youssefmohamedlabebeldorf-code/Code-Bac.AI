@@ -42,18 +42,62 @@ interface AppContextValue {
 
 const AppContext = createContext<AppContextValue | null>(null);
 
+const detectInitialLanguage = (): Language => {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const saved = localStorage.getItem('codepack_lang');
+      if (saved === 'ar' || saved === 'en') {
+        return saved;
+      }
+    }
+    // Detect browser languages
+    const navLangs =
+      typeof navigator !== 'undefined'
+        ? [navigator.language, ...(navigator.languages || [])].filter(Boolean)
+        : [];
+
+    for (const l of navLangs) {
+      const lower = String(l).toLowerCase();
+      if (lower.startsWith('ar')) {
+        return 'ar';
+      }
+      if (lower.startsWith('en')) {
+        return 'en';
+      }
+    }
+    // If not available on platform or unsupported, default to English ('en')
+    return 'en';
+  } catch {
+    return 'en';
+  }
+};
+
+const getInitialCachedUser = (): UserProfile | null => {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const savedUser = localStorage.getItem('codepack_auth_user');
+      if (savedUser) {
+        const parsed = JSON.parse(savedUser);
+        if (parsed && typeof parsed.id === 'number') {
+          return parsed;
+        }
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+};
+
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [lang, setLangState] = useState<Language>(() => {
-    const saved = localStorage.getItem('codepack_lang');
-    return saved === 'en' ? 'en' : 'ar';
-  });
+  const [lang, setLangState] = useState<Language>(detectInitialLanguage);
 
   const [theme, setThemeState] = useState<Theme>(() => {
     const saved = localStorage.getItem('codepack_theme');
     return saved === 'dark' ? 'dark' : 'light';
   });
 
-  const [user, setUser] = useState<UserProfile | null>(null);
+  const [user, setUser] = useState<UserProfile | null>(getInitialCachedUser);
   const [authLoading, setAuthLoading] = useState(true);
   const [platformSettings, setPlatformSettings] = useState<PlatformSettings>(DEFAULT_SETTINGS);
   const [route, setRoute] = useState<string>(() => {
@@ -145,8 +189,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     try {
       const data = await apiFetch<{ user: UserProfile | null }>('/api/auth/me');
       setUser(data.user);
+      if (typeof localStorage !== 'undefined') {
+        if (data.user) {
+          localStorage.setItem('codepack_auth_user_id', String(data.user.id));
+          localStorage.setItem('codepack_auth_user', JSON.stringify(data.user));
+        } else {
+          localStorage.removeItem('codepack_auth_user_id');
+          localStorage.removeItem('codepack_auth_user');
+          localStorage.removeItem('codepack_auth_token');
+        }
+      }
     } catch {
       setUser(null);
+      if (typeof localStorage !== 'undefined') {
+        localStorage.removeItem('codepack_auth_user_id');
+        localStorage.removeItem('codepack_auth_user');
+        localStorage.removeItem('codepack_auth_token');
+      }
     } finally {
       setAuthLoading(false);
     }
@@ -196,6 +255,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setAuthToken(token);
     }
     setUser(nextUser);
+    if (typeof localStorage !== 'undefined') {
+      try {
+        if (nextUser) {
+          localStorage.setItem('codepack_auth_user_id', String(nextUser.id));
+          localStorage.setItem('codepack_auth_user', JSON.stringify(nextUser));
+        } else {
+          localStorage.removeItem('codepack_auth_user_id');
+          localStorage.removeItem('codepack_auth_user');
+          localStorage.removeItem('codepack_auth_token');
+        }
+      } catch {
+        // ignore storage errors
+      }
+    }
     if (nextUser) {
       connectWs();
       reconnectWsAuth();
@@ -213,11 +286,38 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     disconnectWs();
     setAuthToken(null);
     setUser(null);
+    if (typeof localStorage !== 'undefined') {
+      try {
+        localStorage.removeItem('codepack_auth_user_id');
+        localStorage.removeItem('codepack_auth_user');
+        localStorage.removeItem('codepack_auth_token');
+      } catch {
+        // ignore
+      }
+    }
     navigate('/');
   }, [navigate]);
 
-  const setLang = (next: Language) => setLangState(next);
-  const toggleLang = () => setLangState((prev) => (prev === 'ar' ? 'en' : 'ar'));
+  const setLang = (next: Language) => {
+    setLangState(next);
+    try {
+      localStorage.setItem('codepack_lang', next);
+    } catch {
+      // ignore
+    }
+  };
+
+  const toggleLang = () => {
+    setLangState((prev) => {
+      const next = prev === 'ar' ? 'en' : 'ar';
+      try {
+        localStorage.setItem('codepack_lang', next);
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
   const setTheme = (next: Theme) => setThemeState(next);
   const toggleTheme = () => setThemeState((prev) => (prev === 'light' ? 'dark' : 'light'));
 

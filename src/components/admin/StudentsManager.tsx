@@ -1130,12 +1130,12 @@ export const StudentsManager: React.FC<StudentsManagerProps> = ({ onOpenStudentC
               <h4 className="text-sm font-bold text-slate-900 dark:text-white">
                 {lang === 'ar' ? 'مراقبة التقدم في الدورات' : 'Course Progress Monitoring'}
               </h4>
-              {perfTarget.courses_progress.length === 0 ? (
+              {(perfTarget.courses_progress || []).length === 0 ? (
                 <p className="text-xs text-slate-500">
                   {lang === 'ar' ? 'لا يوجد نشاط مسجل في الدورات بعد.' : 'No course progress recorded yet.'}
                 </p>
               ) : (
-                perfTarget.courses_progress.map((cp) => {
+                (perfTarget.courses_progress || []).map((cp) => {
                   const pct = cp.total_lessons > 0 ? Math.round((cp.completed_lessons / cp.total_lessons) * 100) : 0;
                   return (
                     <div key={cp.course_id} className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 space-y-1.5">

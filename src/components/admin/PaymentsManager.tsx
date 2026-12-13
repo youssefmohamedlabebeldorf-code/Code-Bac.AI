@@ -190,7 +190,7 @@ export const PaymentsManager: React.FC = () => {
                 {lang === 'ar' ? 'تفصيل الدخل اليومي (آخر الأيام)' : 'Daily Income Breakdown'}
               </div>
               <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-44 overflow-y-auto text-xs">
-                {income.dailyBreakdown.map((d) => (
+                {(income.dailyBreakdown || []).map((d) => (
                   <div key={d.day} className="py-2 flex items-center justify-between tabular-nums">
                     <span className="font-mono text-slate-600 dark:text-slate-300" dir="ltr">{d.day}</span>
                     <span className="font-bold text-emerald-700 dark:text-emerald-400">
@@ -206,7 +206,7 @@ export const PaymentsManager: React.FC = () => {
                 {lang === 'ar' ? 'تفصيل الدخل الشهري' : 'Monthly Income Breakdown'}
               </div>
               <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-44 overflow-y-auto text-xs">
-                {income.monthlyBreakdown.map((m) => (
+                {(income.monthlyBreakdown || []).map((m) => (
                   <div key={m.month} className="py-2 flex items-center justify-between tabular-nums">
                     <span className="font-mono text-slate-600 dark:text-slate-300" dir="ltr">{m.month}</span>
                     <span className="font-bold text-blue-700 dark:text-blue-400">

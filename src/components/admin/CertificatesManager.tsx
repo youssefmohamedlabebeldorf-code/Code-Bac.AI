@@ -263,7 +263,7 @@ export const CertificatesManager: React.FC = () => {
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm"
                 >
                   <option value="">{lang === 'ar' ? '-- اختر طالب --' : '-- Choose Student --'}</option>
-                  {students.map((s) => (
+                  {(students || []).map((s) => (
                     <option key={s.id} value={String(s.id)}>
                       {s.full_name} ({s.email})
                     </option>
@@ -280,7 +280,7 @@ export const CertificatesManager: React.FC = () => {
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm"
                 >
                   <option value="">{lang === 'ar' ? '-- اختر دورة --' : '-- Choose Course --'}</option>
-                  {courses.map((c) => (
+                  {(courses || []).map((c) => (
                     <option key={c.id} value={String(c.id)}>
                       {lang === 'ar' ? c.title_ar : c.title_en}
                     </option>
@@ -476,7 +476,7 @@ export const CertificatesManager: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {filteredCerts.map((cert) => {
+                {(filteredCerts || []).map((cert) => {
                   const snippet = lang === 'ar' ? cert.custom_text_ar : cert.custom_text_en;
                   return (
                     <tr key={cert.id}>

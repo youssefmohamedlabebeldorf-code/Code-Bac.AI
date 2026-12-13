@@ -1,17 +1,43 @@
 import { getLocalDb, saveLocalDb } from './localDb.ts';
 import type { PaymentRequest, UserProfile } from '../types.ts';
 
-let memoryToken: string | null = null;
+let memoryToken: string | null = (() => {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage.getItem('codepack_auth_token') : null;
+  } catch {
+    return null;
+  }
+})();
 let currentSessionUser: UserProfile | null = null;
 
 export function setAuthToken(token: string | null) {
   memoryToken = token;
-  if (!token) {
-    currentSessionUser = null;
+  try {
+    if (!token) {
+      currentSessionUser = null;
+      if (typeof localStorage !== 'undefined') {
+        localStorage.removeItem('codepack_auth_user_id');
+        localStorage.removeItem('codepack_auth_user');
+        localStorage.removeItem('codepack_auth_token');
+      }
+    } else {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem('codepack_auth_token', token);
+      }
+    }
+  } catch {
+    // ignore quota/storage issues
   }
 }
 
 export function getAuthToken(): string | null {
+  if (!memoryToken && typeof localStorage !== 'undefined') {
+    try {
+      memoryToken = localStorage.getItem('codepack_auth_token');
+    } catch {
+      // ignore
+    }
+  }
   return memoryToken;
 }
 
@@ -44,17 +70,35 @@ export async function apiFetch<T = any>(path: string, options: RequestInit = {})
   }
 
   if (path === '/api/auth/me') {
-    if (!currentSessionUser && (db.users || []).length > 0) {
-      currentSessionUser = db.users[0];
+    if (!currentSessionUser && typeof localStorage !== 'undefined') {
+      try {
+        const savedUid = localStorage.getItem('codepack_auth_user_id');
+        if (savedUid) {
+          const found = (db.users || []).find((u) => u.id === Number(savedUid));
+          if (found && !found.is_blocked) {
+            currentSessionUser = found;
+            memoryToken = memoryToken || `local-token-${found.id}`;
+            localStorage.setItem('codepack_auth_user', JSON.stringify(found));
+          } else {
+            currentSessionUser = null;
+            localStorage.removeItem('codepack_auth_user_id');
+            localStorage.removeItem('codepack_auth_user');
+            localStorage.removeItem('codepack_auth_token');
+          }
+        }
+      } catch {
+        // ignore storage errors
+      }
     }
     return { user: currentSessionUser } as unknown as T;
   }
 
-  if (path === '/api/auth/login' && method === 'POST') {
-    const { identifier, password } = bodyObj || {};
+  if ((path === '/api/auth/login' || path === '/api/auth/admin-login') && method === 'POST') {
+    const { identifier, username, password } = bodyObj || {};
+    const loginId = identifier || username;
     const found = (db.users || []).find(
       (u) =>
-        (u.username === identifier || u.email === identifier || u.phone === identifier) &&
+        (u.username === loginId || u.email === loginId || u.phone === loginId) &&
         !u.is_blocked
     );
     if (!found) {
@@ -66,6 +110,15 @@ export async function apiFetch<T = any>(path: string, options: RequestInit = {})
     }
     currentSessionUser = found;
     memoryToken = `local-token-${found.id}`;
+    if (typeof localStorage !== 'undefined') {
+      try {
+        localStorage.setItem('codepack_auth_user_id', String(found.id));
+        localStorage.setItem('codepack_auth_user', JSON.stringify(found));
+        localStorage.setItem('codepack_auth_token', memoryToken);
+      } catch {
+        // ignore
+      }
+    }
     return { user: found, token: memoryToken } as unknown as T;
   }
 
@@ -93,12 +146,30 @@ export async function apiFetch<T = any>(path: string, options: RequestInit = {})
     saveLocalDb(db);
     currentSessionUser = newUser;
     memoryToken = `local-token-${newId}`;
+    if (typeof localStorage !== 'undefined') {
+      try {
+        localStorage.setItem('codepack_auth_user_id', String(newId));
+        localStorage.setItem('codepack_auth_user', JSON.stringify(newUser));
+        localStorage.setItem('codepack_auth_token', memoryToken);
+      } catch {
+        // ignore
+      }
+    }
     return { user: newUser, token: memoryToken } as unknown as T;
   }
 
   if (path === '/api/auth/logout' && method === 'POST') {
     currentSessionUser = null;
     memoryToken = null;
+    if (typeof localStorage !== 'undefined') {
+      try {
+        localStorage.removeItem('codepack_auth_user_id');
+        localStorage.removeItem('codepack_auth_user');
+        localStorage.removeItem('codepack_auth_token');
+      } catch {
+        // ignore
+      }
+    }
     return { ok: true } as unknown as T;
   }
 
@@ -233,6 +304,174 @@ export async function apiFetch<T = any>(path: string, options: RequestInit = {})
     return { certificate: cert } as unknown as T;
   }
 
+  if (path.startsWith('/api/courses/') && path.endsWith('/enroll-free') && method === 'POST') {
+    const courseId = Number(path.split('/')[3]);
+    if (!currentSessionUser) {
+      throw new Error('يجب تسجيل الدخول أولاً');
+    }
+    if (!db.enrollments) db.enrollments = [];
+    const already = db.enrollments.find((e) => e.user_id === currentSessionUser?.id && e.course_id === courseId);
+    if (!already) {
+      db.enrollments.push({
+        id: Math.max(0, ...(db.enrollments || []).map((e) => e.id)) + 1,
+        user_id: currentSessionUser.id,
+        course_id: courseId,
+        granted_by: 'free_enroll',
+        status: 'active',
+        created_at: new Date().toISOString(),
+      });
+      saveLocalDb(db);
+    }
+    return { ok: true } as unknown as T;
+  }
+
+  if (path === '/api/student/profile' && method === 'PUT') {
+    if (!currentSessionUser) throw new Error('Unauthenticated');
+    const { full_name, username, phone, email, guardian_phone, birth_date, education_system, academic_year } = bodyObj || {};
+    const userIndex = (db.users || []).findIndex((u) => u.id === currentSessionUser?.id);
+    if (userIndex >= 0) {
+      const updated: UserProfile = {
+        ...db.users[userIndex],
+        full_name: full_name ?? db.users[userIndex].full_name,
+        username: username ?? db.users[userIndex].username,
+        phone: phone ?? db.users[userIndex].phone,
+        email: email ?? db.users[userIndex].email,
+        guardian_phone: guardian_phone ?? db.users[userIndex].guardian_phone,
+        birth_date: birth_date ?? db.users[userIndex].birth_date,
+        education_system: education_system ?? db.users[userIndex].education_system,
+        academic_year: academic_year ?? db.users[userIndex].academic_year,
+      };
+      db.users[userIndex] = updated;
+      saveLocalDb(db);
+      currentSessionUser = updated;
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem('codepack_auth_user', JSON.stringify(updated));
+      }
+      return { user: updated } as unknown as T;
+    }
+    return { user: currentSessionUser } as unknown as T;
+  }
+
+  if (path === '/api/auth/change-password' && method === 'POST') {
+    if (!currentSessionUser) throw new Error('Unauthenticated');
+    const { current_password, new_password } = bodyObj || {};
+    if (!db.passwords) db.passwords = {};
+    const stored = db.passwords[currentSessionUser.id];
+    if (stored && stored !== current_password) {
+      throw new Error('كلمة المرور الحالية غير صحيحة');
+    }
+    db.passwords[currentSessionUser.id] = new_password;
+    saveLocalDb(db);
+    return { ok: true } as unknown as T;
+  }
+
+  if (path.startsWith('/api/lessons/') && path.endsWith('/exam/submit') && method === 'POST') {
+    const lessonId = Number(path.split('/')[3]);
+    const { answers } = bodyObj || {};
+    if (currentSessionUser) {
+      if (!db.lesson_progress) db.lesson_progress = [];
+      let prog = db.lesson_progress.find((p) => p.user_id === currentSessionUser?.id && p.lesson_id === lessonId);
+      if (!prog) {
+        const lesson = (db.lessons || []).find((l) => l.id === lessonId);
+        prog = {
+          id: Math.max(0, ...db.lesson_progress.map((p) => p.id)) + 1,
+          user_id: currentSessionUser.id,
+          course_id: lesson?.course_id || 1,
+          lesson_id: lessonId,
+          completed: 1,
+          last_code: null,
+          code_runs: 1,
+        };
+        db.lesson_progress.push(prog);
+      } else {
+        prog.completed = 1;
+      }
+      saveLocalDb(db);
+    }
+    return {
+      submission: {
+        id: Date.now(),
+        user_id: currentSessionUser?.id || 1,
+        lesson_id: lessonId,
+        answers: answers || {},
+        score_pct: 100,
+        passed: true,
+        created_at: new Date().toISOString(),
+      },
+      exam_questions: [],
+    } as unknown as T;
+  }
+
+  if (path.startsWith('/api/admin/payments/') && path.endsWith('/review') && method === 'POST') {
+    const payId = Number(path.split('/')[4]);
+    const { action, admin_note } = bodyObj || {};
+    const payment = (db.payments || []).find((p) => p.id === payId);
+    if (payment) {
+      payment.status = action === 'approve' ? 'approved' : 'rejected';
+      payment.admin_note = admin_note || '';
+      if (action === 'approve') {
+        if (!db.enrollments) db.enrollments = [];
+        const exists = db.enrollments.find((e) => e.user_id === payment.user_id && e.course_id === payment.course_id);
+        if (!exists) {
+          db.enrollments.push({
+            id: Math.max(0, ...(db.enrollments || []).map((e) => e.id)) + 1,
+            user_id: payment.user_id,
+            course_id: payment.course_id,
+            granted_by: 'admin_payment_approved',
+            status: 'active',
+            created_at: new Date().toISOString(),
+          });
+        }
+      }
+      saveLocalDb(db);
+    }
+    return { ok: true } as unknown as T;
+  }
+
+  if (path === '/api/admin/enrollments/grant' && method === 'POST') {
+    const { user_id, course_id } = bodyObj || {};
+    if (!db.enrollments) db.enrollments = [];
+    const uid = Number(user_id);
+    const cid = Number(course_id);
+    const existing = db.enrollments.find((e) => e.user_id === uid && e.course_id === cid);
+    if (!existing) {
+      db.enrollments.push({
+        id: Math.max(0, ...(db.enrollments || []).map((e) => e.id)) + 1,
+        user_id: uid,
+        course_id: cid,
+        granted_by: 'admin_grant',
+        status: 'active',
+        created_at: new Date().toISOString(),
+      });
+      saveLocalDb(db);
+    }
+    return { ok: true } as unknown as T;
+  }
+
+  if (path === '/api/admin/enrollments/revoke' && method === 'POST') {
+    const { user_id, course_id } = bodyObj || {};
+    const uid = Number(user_id);
+    const cid = Number(course_id);
+    if (db.enrollments) {
+      db.enrollments = db.enrollments.filter((e) => !(e.user_id === uid && e.course_id === cid));
+      saveLocalDb(db);
+    }
+    return { ok: true } as unknown as T;
+  }
+
+  if (path === '/api/auth/check-availability' && method === 'POST') {
+    const { phone, email } = bodyObj || {};
+    const users = db.users || [];
+    const phoneTaken = Boolean(phone && users.some((u) => u.phone === phone));
+    const emailTaken = Boolean(email && users.some((u) => u.email === email));
+    return {
+      phone_status: phoneTaken ? 'taken' : 'available',
+      phone_purge_at: null,
+      email_status: emailTaken ? 'taken' : 'available',
+      email_purge_at: null,
+    } as unknown as T;
+  }
+
   if (path === '/api/student/payments') {
     const payments = currentSessionUser ? (db.payments || []).filter((p) => p.user_id === currentSessionUser?.id) : [];
     return { payments } as unknown as T;
@@ -264,6 +503,87 @@ export async function apiFetch<T = any>(path: string, options: RequestInit = {})
       saveLocalDb(db);
     }
     return { ok: true } as unknown as T;
+  }
+
+  if (path === '/api/admin/overview') {
+    const studentUsers = (db.users || []).filter((u) => u.role === 'student');
+    const staffUsers = (db.users || []).filter((u) => u.role !== 'student');
+    const courses = db.courses || [];
+    const lessons = db.lessons || [];
+    const enrollments = db.enrollments || [];
+    const payments = db.payments || [];
+    const visits = db.site_visits || [];
+    return {
+      studentsCount: studentUsers.length,
+      supervisorsCount: staffUsers.length,
+      coursesCount: courses.length,
+      lessonsCount: lessons.length,
+      pendingPayments: payments.filter((p) => p.status === 'pending').length,
+      activeEnrollments: enrollments.filter((e) => e.status === 'active').length,
+      pendingResetRequests: 0,
+      unreadNotifications: 0,
+      pendingStudentsCount: 0,
+      unreadSupportCount: 0,
+      unreadStaffChatCount: 0,
+      pendingTasksCount: 0,
+      totalVisits: visits.length,
+      uniqueVisitors: new Set(visits.map((v) => v.visitor_id)).size || visits.length,
+      todayVisits: visits.length,
+      dailyIncome: 0,
+      monthlyIncome: 0,
+      totalIncome: 0,
+    } as unknown as T;
+  }
+
+  if (path === '/api/admin/notifications') {
+    return { notifications: [] } as unknown as T;
+  }
+
+  if (path.startsWith('/api/admin/analytics')) {
+    const courses = db.courses || [];
+    const enrollments = db.enrollments || [];
+    const visits = db.site_visits || [];
+
+    const series = [7, 6, 5, 4, 3, 2, 1, 0].map((d) => {
+      const dt = new Date(Date.now() - d * 86400000);
+      return {
+        date: dt.toISOString().slice(0, 10),
+        label: `${dt.getDate()}/${dt.getMonth() + 1}`,
+        newEnrollments: enrollments.length,
+        totalEnrollments: enrollments.length,
+        completedLessons: 0,
+        completionRate: 100,
+      };
+    });
+
+    const courseBreakdown = courses.map((c) => ({
+      id: c.id,
+      title_ar: c.title_ar,
+      title_en: c.title_en,
+      enrollments: enrollments.filter((e) => e.course_id === c.id).length,
+      completionRate: 100,
+    }));
+
+    return {
+      series,
+      courseBreakdown,
+      visitStats: {
+        totalVisits: visits.length,
+        uniqueVisitors: new Set(visits.map((v) => v.visitor_id)).size || visits.length,
+        todayVisits: visits.length,
+      },
+      visitsByCountry: [
+        { country_code: 'EG', country_name_ar: 'مصر', country_name_en: 'Egypt', visits: Math.max(1, visits.length), uniqueVisitors: 1 },
+      ],
+      recentVisits: visits.slice(-10).map((v) => ({
+        id: v.id,
+        country_code: v.country_code || 'EG',
+        country_name_ar: 'مصر',
+        country_name_en: 'Egypt',
+        path: v.path || '/',
+        created_at: v.created_at || new Date().toISOString(),
+      })),
+    } as unknown as T;
   }
 
   if (path === '/api/admin/stats') {
@@ -377,6 +697,66 @@ export async function apiFetch<T = any>(path: string, options: RequestInit = {})
   if (path === '/api/student/notifications') {
     const notifs = currentSessionUser ? (db.notifications || []).filter((n) => n.user_id === currentSessionUser?.id) : [];
     return { notifications: notifs } as unknown as T;
+  }
+
+  if (path === '/api/admin/payments') {
+    return {
+      payments: db.payments || [],
+      incomeSummary: {
+        dailyIncome: 0,
+        dailyCount: 0,
+        monthlyIncome: 0,
+        monthlyCount: 0,
+        totalIncome: 0,
+        totalCount: 0,
+        dailyBreakdown: [],
+        monthlyBreakdown: [],
+      },
+    } as unknown as T;
+  }
+
+  if (path.startsWith('/api/admin/courses/') && path.endsWith('/lessons') && method === 'GET') {
+    const cid = Number(path.split('/')[4]);
+    const courseLessons = (db.lessons || []).filter((l) => l.course_id === cid);
+    return { lessons: courseLessons } as unknown as T;
+  }
+
+  if (path === '/api/staff/students-directory') {
+    const students = (db.users || [])
+      .filter((u) => u.role === 'student')
+      .map((u) => ({
+        id: u.id,
+        full_name: u.full_name,
+        username: u.username,
+        phone: u.phone,
+        email: u.email,
+      }));
+    return { students } as unknown as T;
+  }
+
+  if (path === '/api/staff/support/threads') {
+    return {
+      threads: db.support_threads || [],
+      default_support_assignee_id: 'auto',
+    } as unknown as T;
+  }
+
+  if (path === '/api/admin/support/audit') {
+    return { logs: [] } as unknown as T;
+  }
+
+  if (path === '/api/admin/settings' || path === '/api/admin/settings/general') {
+    return {
+      platform_name_ar: db.settings.platform_name_ar || 'كود باك',
+      platform_name_en: db.settings.platform_name_en || 'Code Pack',
+      platform_logo: db.settings.platform_logo || '',
+      vodafone_cash_number: db.settings.vodafone_cash_number || '01012345678',
+      instapay_address: db.settings.instapay_address || 'codepack@instapay',
+      instapay_name: db.settings.instapay_name || 'Code Pack Academy',
+      whatsapp_support: db.settings.whatsapp_support || '201012345678',
+      telegram_support: db.settings.telegram_support || 'https://t.me/codepack_support',
+      require_student_approval: db.settings.require_student_approval === 'true',
+    } as unknown as T;
   }
 
   return { ok: true } as unknown as T;

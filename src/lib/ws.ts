@@ -43,7 +43,11 @@ function getWsUrl(): string {
 
 function scheduleReconnect() {
   if (!shouldStayConnected || reconnectTimer) return;
-  const delay = Math.min(1000 * Math.pow(1.6, reconnectAttempts), 12000);
+  // If connection repeatedly fails (e.g. proxy environment or static host), stop retrying after 3 attempts
+  if (reconnectAttempts >= 3) {
+    return;
+  }
+  const delay = Math.min(1000 * Math.pow(1.6, reconnectAttempts), 10000);
   reconnectAttempts += 1;
   reconnectTimer = setTimeout(() => {
     reconnectTimer = null;

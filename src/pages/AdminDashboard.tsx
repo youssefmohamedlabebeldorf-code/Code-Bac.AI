@@ -220,7 +220,7 @@ export const AdminDashboard: React.FC = () => {
 
   const perms = user.permissions;
   const isSuper = user.role === 'super_admin';
-  const unreadCount = stats?.unreadNotifications ?? notifications.filter((n) => !n.is_read).length;
+  const unreadCount = stats?.unreadNotifications ?? (notifications || []).filter((n) => !n.is_read).length;
 
   const navItems: { id: AdminTab; label: string; icon: React.ReactNode; visible: boolean }[] = [
     { id: 'overview', label: labels.tabOverview, icon: <LayoutDashboard className="w-4 h-4" />, visible: true },
@@ -277,7 +277,7 @@ export const AdminDashboard: React.FC = () => {
         </p>
       ) : (
         <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-80 overflow-y-auto">
-          {notifications.slice(0, 15).map((n) => (
+          {(notifications || []).slice(0, 15).map((n) => (
             <div
               key={n.id}
               className={`py-3 px-2 rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${

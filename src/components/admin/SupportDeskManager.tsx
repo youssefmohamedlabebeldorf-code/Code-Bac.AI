@@ -868,12 +868,12 @@ export const SupportDeskManager: React.FC<SupportDeskManagerProps> = ({
                   <div className="h-16 rounded-xl bg-slate-100 dark:bg-slate-800 animate-pulse" />
                   <div className="h-16 rounded-xl bg-slate-100 dark:bg-slate-800 animate-pulse" />
                 </div>
-              ) : filteredThreads.length === 0 ? (
+              ) : (filteredThreads || []).length === 0 ? (
                 <div className="p-8 text-center text-xs text-slate-500 dark:text-slate-400">
                   {lang === 'ar' ? 'لا توجد محادثات مطابقة حالياً.' : 'No matching support threads.'}
                 </div>
               ) : (
-                filteredThreads.map((th) => {
+                (filteredThreads || []).map((th) => {
                   const selected = th.id === selectedThreadId;
                   return (
                     <button
@@ -1097,7 +1097,7 @@ export const SupportDeskManager: React.FC<SupportDeskManagerProps> = ({
                       <div className="h-12 w-1/2 ms-auto rounded-2xl bg-blue-100 dark:bg-blue-950/40 animate-pulse" />
                     </div>
                   ) : (
-                    messages.map((msg) => (
+                    (messages || []).map((msg) => (
                       <ChatMessageBubble
                         key={msg.id}
                         message={msg}

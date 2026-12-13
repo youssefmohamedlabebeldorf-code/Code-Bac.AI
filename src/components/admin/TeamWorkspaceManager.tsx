@@ -593,12 +593,12 @@ export const TeamWorkspaceManager: React.FC<TeamWorkspaceManagerProps> = ({
                 {lang === 'ar' ? 'محادثات فردية واتصال مباشر (كل مشرف لوحده)' : 'Direct 1-on-1 Chats & Contact'}
               </div>
 
-              {otherStaff.length === 0 ? (
+              {(otherStaff || []).length === 0 ? (
                 <div className="p-4 text-center text-xs text-slate-500 dark:text-slate-400">
                   {lang === 'ar' ? 'لا يوجد مشرفون مطابقون للبحث.' : 'No matching staff members.'}
                 </div>
               ) : (
-                otherStaff.map((member) => {
+                (otherStaff || []).map((member) => {
                   const unread = unreadByPeer[member.id] || 0;
                   const selected = activePeer === member.id;
                   const openTaskCnt = member.open_tasks_count || 0;
@@ -797,7 +797,7 @@ export const TeamWorkspaceManager: React.FC<TeamWorkspaceManagerProps> = ({
                   <div className="h-12 w-2/3 rounded-2xl bg-slate-200 dark:bg-slate-800 animate-pulse" />
                   <div className="h-12 w-1/2 ms-auto rounded-2xl bg-blue-100 dark:bg-blue-950/40 animate-pulse" />
                 </div>
-              ) : chatMessages.length === 0 ? (
+              ) : (chatMessages || []).length === 0 ? (
                 <div className="h-full flex flex-col items-center justify-center text-center text-xs text-slate-500 dark:text-slate-400 space-y-1">
                   <MessageSquare className="w-8 h-8 text-slate-300 dark:text-slate-700" />
                   <p>
@@ -807,7 +807,7 @@ export const TeamWorkspaceManager: React.FC<TeamWorkspaceManagerProps> = ({
                   </p>
                 </div>
               ) : (
-                chatMessages.map((msg) => (
+                (chatMessages || []).map((msg) => (
                   <ChatMessageBubble
                     key={msg.id}
                     message={msg}
@@ -1097,13 +1097,13 @@ export const TeamWorkspaceManager: React.FC<TeamWorkspaceManagerProps> = ({
           {/* Tasks List */}
           {loadingTasks ? (
             <div className="h-44 rounded-2xl bg-slate-100 dark:bg-slate-900 animate-pulse" />
-          ) : filteredTasks.length === 0 ? (
+          ) : (filteredTasks || []).length === 0 ? (
             <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-10 text-center text-xs text-slate-500 dark:text-slate-400">
               {lang === 'ar' ? 'لا توجد مهام حالياً.' : 'No tasks found.'}
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {filteredTasks.map((task) => {
+              {(filteredTasks || []).map((task) => {
                 const priorityClass =
                   task.priority === 'high'
                     ? 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300'

@@ -82,11 +82,11 @@ export const AnalyticsCharts: React.FC<AnalyticsChartsProps> = ({ onStatsRefresh
       recentVisits?: RecentVisitItem[];
     }>(`/api/admin/analytics?days=${days}`)
       .then((res) => {
-        setSeries(res.series);
-        setCourseBreakdown(res.courseBreakdown);
-        if (res.visitStats) setVisitStats(res.visitStats);
-        setVisitsByCountry(res.visitsByCountry || []);
-        setRecentVisits(res.recentVisits || []);
+        setSeries(res?.series || []);
+        setCourseBreakdown(res?.courseBreakdown || []);
+        if (res?.visitStats) setVisitStats(res.visitStats);
+        setVisitsByCountry(res?.visitsByCountry || []);
+        setRecentVisits(res?.recentVisits || []);
       })
       .catch(() => {})
       .finally(() => setLoading(false));
@@ -119,14 +119,14 @@ export const AnalyticsCharts: React.FC<AnalyticsChartsProps> = ({ onStatsRefresh
   const tooltipBg = isDark ? '#0f172a' : '#ffffff';
   const tooltipBorder = isDark ? '#334155' : '#e2e8f0';
 
-  const courseChartData = courseBreakdown.map((c) => {
-    const rawTitle = lang === 'ar' ? c.title_ar : c.title_en;
+  const courseChartData = (courseBreakdown || []).map((c) => {
+    const rawTitle = (lang === 'ar' ? c.title_ar : c.title_en) || '';
     const shortName = rawTitle.length > 18 ? `${rawTitle.slice(0, 18)}…` : rawTitle;
     return {
       name: shortName,
       fullTitle: rawTitle,
-      enrollments: c.enrollments,
-      completionRate: c.completionRate,
+      enrollments: c.enrollments || 0,
+      completionRate: c.completionRate || 0,
     };
   });
 
@@ -390,7 +390,7 @@ export const AnalyticsCharts: React.FC<AnalyticsChartsProps> = ({ onStatsRefresh
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <div className="lg:col-span-7 space-y-3">
-              {visitsByCountry.map((row) => {
+              {(visitsByCountry || []).map((row) => {
                 const pct =
                   visitStats.totalVisits > 0
                     ? Math.max(1, Math.round((row.visits / visitStats.totalVisits) * 100))
@@ -424,7 +424,7 @@ export const AnalyticsCharts: React.FC<AnalyticsChartsProps> = ({ onStatsRefresh
                 {lang === 'ar' ? 'أحدث الزيارات المسجلة' : 'Latest Visits'}
               </div>
               <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-52 overflow-y-auto">
-                {recentVisits.map((v) => (
+                {(recentVisits || []).map((v) => (
                   <div key={v.id} className="py-2 flex items-center justify-between gap-2 text-xs">
                     <div className="min-w-0">
                       <span className="font-semibold text-slate-800 dark:text-slate-200">

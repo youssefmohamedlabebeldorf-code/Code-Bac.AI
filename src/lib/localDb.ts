@@ -247,15 +247,74 @@ const DEFAULT_DB: LocalDatabaseSchema = {
   ],
 };
 
+const IDB_NAME = 'codepack_permanent_db';
+const IDB_STORE = 'state';
+
+function syncToIndexedDB(dbData: LocalDatabaseSchema): void {
+  if (typeof window === 'undefined' || !window.indexedDB) return;
+  try {
+    const openReq = window.indexedDB.open(IDB_NAME, 1);
+    openReq.onupgradeneeded = () => {
+      const idb = openReq.result;
+      if (!idb.objectStoreNames.contains(IDB_STORE)) {
+        idb.createObjectStore(IDB_STORE);
+      }
+    };
+    openReq.onsuccess = () => {
+      const idb = openReq.result;
+      const tx = idb.transaction(IDB_STORE, 'readwrite');
+      tx.objectStore(IDB_STORE).put(dbData, 'main');
+    };
+  } catch {
+    // ignore storage errors
+  }
+}
+
+if (typeof window !== 'undefined' && window.indexedDB) {
+  try {
+    const openReq = window.indexedDB.open(IDB_NAME, 1);
+    openReq.onupgradeneeded = () => {
+      const idb = openReq.result;
+      if (!idb.objectStoreNames.contains(IDB_STORE)) {
+        idb.createObjectStore(IDB_STORE);
+      }
+    };
+    openReq.onsuccess = () => {
+      const idb = openReq.result;
+      const tx = idb.transaction(IDB_STORE, 'readonly');
+      const getReq = tx.objectStore(IDB_STORE).get('main');
+      getReq.onsuccess = () => {
+        if (getReq.result) {
+          const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
+          if (!raw) {
+            localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(getReq.result));
+          }
+        }
+      };
+    };
+  } catch {
+    // ignore
+  }
+}
+
 export function getLocalDb(): LocalDatabaseSchema {
   try {
     const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
     if (!raw) {
       localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(DEFAULT_DB));
+      syncToIndexedDB(DEFAULT_DB);
       return DEFAULT_DB;
     }
     const parsed = JSON.parse(raw);
-    return { ...DEFAULT_DB, ...parsed };
+    const merged = { ...DEFAULT_DB, ...parsed };
+    // Ensure all critical arrays are present
+    if (!merged.users) merged.users = DEFAULT_DB.users;
+    if (!merged.passwords) merged.passwords = DEFAULT_DB.passwords;
+    if (!merged.enrollments) merged.enrollments = DEFAULT_DB.enrollments;
+    if (!merged.lesson_progress) merged.lesson_progress = DEFAULT_DB.lesson_progress;
+    if (!merged.certificates) merged.certificates = DEFAULT_DB.certificates;
+    if (!merged.payments) merged.payments = DEFAULT_DB.payments;
+    return merged;
   } catch {
     return DEFAULT_DB;
   }
@@ -264,7 +323,8 @@ export function getLocalDb(): LocalDatabaseSchema {
 export function saveLocalDb(db: LocalDatabaseSchema): void {
   try {
     localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(db));
+    syncToIndexedDB(db);
   } catch {
-    // ignore quota errors
+    syncToIndexedDB(db);
   }
 }

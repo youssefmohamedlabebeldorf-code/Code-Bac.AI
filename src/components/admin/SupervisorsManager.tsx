@@ -382,12 +382,12 @@ export const SupervisorsManager: React.FC<SupervisorsManagerProps> = ({ onOpenSt
             <Mail className="w-4 h-4 shrink-0" />
             <span>
               {lang === 'ar'
-                ? `أكواد تحقق Gmail النشطة للمشرفين (${otps.length})`
-                : `Active Supervisor Gmail Verification Codes (${otps.length})`}
+                ? `أكواد تحقق Gmail النشطة للمشرفين (${(otps || []).length})`
+                : `Active Supervisor Gmail Verification Codes (${(otps || []).length})`}
             </span>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {otps.map((o) => (
+            {(otps || []).map((o) => (
               <div
                 key={o.id}
                 className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-blue-200/80 dark:border-blue-800/60 flex items-center justify-between gap-3"
@@ -406,17 +406,17 @@ export const SupervisorsManager: React.FC<SupervisorsManagerProps> = ({ onOpenSt
       )}
 
       {/* Pending Supervisor Forgot-Password Requests */}
-      {resetRequests.length > 0 && (
+      {(resetRequests || []).length > 0 && (
         <section className="rounded-2xl border border-amber-200 dark:border-amber-900 bg-amber-50/70 dark:bg-amber-950/30 p-5 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm font-bold text-amber-900 dark:text-amber-200">
               {lang === 'ar'
-                ? `طلبات استعادة كلمة مرور المشرفين (${resetRequests.length})`
-                : `Supervisor Password Reset Requests (${resetRequests.length})`}
+                ? `طلبات استعادة كلمة مرور المشرفين (${(resetRequests || []).length})`
+                : `Supervisor Password Reset Requests (${(resetRequests || []).length})`}
             </h2>
           </div>
           <div className="space-y-2.5">
-            {resetRequests.map((reqItem) => (
+            {(resetRequests || []).map((reqItem) => (
               <div
                 key={reqItem.id}
                 className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-amber-200/80 dark:border-amber-800/60 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
@@ -605,7 +605,7 @@ export const SupervisorsManager: React.FC<SupervisorsManagerProps> = ({ onOpenSt
         )}
 
         <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-xl">
-          {supervisors.map((sup) => {
+          {(supervisors || []).map((sup) => {
             const isRevealed = revealedIds.has(sup.id);
             const activePerms = permLabels.filter((pl) => sup.permissions?.[pl.key]);
             const isSelfNonPrimary = !user?.is_primary && sup.id === user?.id;
@@ -877,7 +877,7 @@ export const SupervisorsManager: React.FC<SupervisorsManagerProps> = ({ onOpenSt
         </form>
 
         <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-xl">
-          {passcodes.map((pc) => (
+          {(passcodes || []).map((pc) => (
             <div key={pc.id} className="p-3.5 flex flex-wrap items-center justify-between gap-3">
               <div className="space-y-0.5">
                 <div className="flex items-center gap-2">
@@ -955,7 +955,7 @@ export const SupervisorsManager: React.FC<SupervisorsManagerProps> = ({ onOpenSt
               className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-medium"
             >
               <option value="all">{lang === 'ar' ? 'كل المشرفين والإدارة' : 'All Staff Members'}</option>
-              {supervisors.map((sup) => (
+              {(supervisors || []).map((sup) => (
                 <option key={sup.id} value={String(sup.id)}>
                   {sup.full_name} (@{sup.username})
                 </option>
@@ -969,7 +969,7 @@ export const SupervisorsManager: React.FC<SupervisorsManagerProps> = ({ onOpenSt
             >
               <RefreshCw className="w-3.5 h-3.5" />
             </button>
-            {logs.length > 0 && !confirmClearLogs && (
+            {(logs || []).length > 0 && !confirmClearLogs && (
               <button
                 type="button"
                 onClick={() => setConfirmClearLogs(true)}
@@ -1015,7 +1015,7 @@ export const SupervisorsManager: React.FC<SupervisorsManagerProps> = ({ onOpenSt
         )}
 
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 overflow-x-auto max-h-[380px] overflow-y-auto">
-          {logs.length === 0 ? (
+          {(logs || []).length === 0 ? (
             <div className="p-8 text-center text-xs text-slate-500">
               {lang === 'ar' ? 'لا توجد نشاطات مسجلة حتى الآن.' : 'No activity records yet.'}
             </div>
@@ -1029,7 +1029,7 @@ export const SupervisorsManager: React.FC<SupervisorsManagerProps> = ({ onOpenSt
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {logs.map((item) => (
+                {(logs || []).map((item) => (
                   <tr key={item.id}>
                     <td className="p-3 whitespace-nowrap">
                       <div className="font-semibold text-slate-900 dark:text-white">{item.actor_name}</div>

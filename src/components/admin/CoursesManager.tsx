@@ -592,7 +592,7 @@ export const CoursesManager: React.FC = () => {
         )}
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {tracks.map((tr) => (
+          {(tracks || []).map((tr) => (
             <div key={tr.id} className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <div className="font-semibold text-sm text-slate-900 dark:text-white truncate">
@@ -724,7 +724,7 @@ export const CoursesManager: React.FC = () => {
                     className="flex-1 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm"
                   >
                     <option value="">{lang === 'ar' ? 'اختر المسار...' : 'Select Track...'}</option>
-                    {tracks.map((tr) => (
+                    {(tracks || []).map((tr) => (
                       <option key={tr.id} value={tr.id}>
                         {lang === 'ar' ? tr.title_ar : tr.title_en}
                       </option>
@@ -1128,12 +1128,12 @@ export const CoursesManager: React.FC = () => {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             {/* Existing Lessons List */}
             <div className="lg:col-span-5 space-y-2 max-h-[760px] overflow-y-auto">
-              {lessons.length === 0 ? (
+              {(lessons || []).length === 0 ? (
                 <div className="p-6 text-center text-sm text-slate-500 border border-dashed border-slate-200 dark:border-slate-800 rounded-xl">
                   {lang === 'ar' ? 'لا توجد دروس بعد — أضف الدرس الأول.' : 'No lessons yet — add lesson 1.'}
                 </div>
               ) : (
-                lessons.map((l, idx) => (
+                (lessons || []).map((l, idx) => (
                   <div key={l.id} className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
                     <div className="min-w-0">
                       <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
@@ -1741,13 +1741,13 @@ export const CoursesManager: React.FC = () => {
 
             {subscribersLoading ? (
               <div className="h-32 rounded-xl bg-slate-100 dark:bg-slate-800 animate-pulse" />
-            ) : subscribersModal.subscribers.length === 0 ? (
+            ) : (subscribersModal.subscribers || []).length === 0 ? (
               <p className="text-sm text-slate-500 text-center py-8">
                 {lang === 'ar' ? 'لا يوجد طلاب مشتركين في هذه الدورة حتى الآن.' : 'No active subscribers in this course yet.'}
               </p>
             ) : (
               <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-                {subscribersModal.subscribers.map((st, idx) => (
+                {(subscribersModal.subscribers || []).map((st, idx) => (
                   <div key={st.id} className="p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
                     <div className="space-y-0.5 min-w-0">
                       <div className="font-bold text-slate-900 dark:text-white">
